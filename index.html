@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Forest Prowler - The Cat's Journey</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #1a2f1a;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+            touch-action: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(to bottom, #2d5a27, #1e3d1a);
+            overflow: hidden;
+        }
+
+        .forest-bg {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                radial-gradient(circle at 20% 30%, rgba(100, 255, 100, 0.1) 0%, transparent 20%),
+                radial-gradient(circle at 80% 70%, rgba(100, 255, 100, 0.1) 0%, transparent 20%);
+            z-index: 1;
+        }
+
+        .tree {
+            position: absolute;
+            bottom: -10px;
+            background: #0d1a0d;
+            border-radius: 50% 50% 0 0;
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        #cat {
+            position: absolute;
+            width: 12vw;
+            max-width: 70px;
+            min-width: 45px;
+            height: auto;
+            z-index: 10;
+            transition: transform 0.1s linear;
+            pointer-events: none;
+            will-change: transform, left, top;
+        }
+
+        .prey {
+            position: absolute;
+            z-index: 5;
+            font-size: 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+            pointer-events: none;
+            will-change: transform, left, top;
+        }
+
+        #human-catcher {
+            position: absolute;
+            z-index: 15;
+            font-size: 4rem;
+            pointer-events: none;
+            will-change: transform, left, top;
+            filter: drop-shadow(0 10px 10px rgba(0,0,0,0.5));
+        }
+
+        #ui {
+            position: absolute;
+            top: env(safe-area-inset-top, 10px);
+            left: env(safe-area-inset-left, 10px);
+            z-index: 100;
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            pointer-events: none;
+        }
+
+        .screen {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0,0,0,0.92);
+            z-index: 200;
+            color: white;
+            text-align: center;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .hidden { display: none !important; }
+
+        .btn {
+            background: #4a7c44;
+            padding: 16px 32px;
+            border-radius: 12px;
+            cursor: pointer;
+            margin-top: 10px;
+            font-weight: bold;
+            font-size: 1.2rem;
+            transition: transform 0.1s, background 0.2s;
+            pointer-events: auto;
+            border: 2px solid rgba(255,255,255,0.2);
+        }
+
+        .btn:active { transform: scale(0.95); }
+
+        .color-swatch {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 3px solid rgba(0,0,0,0.3);
+            transition: transform 0.2s, border-color 0.2s;
+            pointer-events: auto;
+        }
+
+        .color-swatch.active {
+            border-color: white;
+            transform: scale(1.15);
+            box-shadow: 0 0 10px rgba(255,255,255,0.5);
+        }
+
+        .custom-section {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 12px;
+            border-radius: 16px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        #preview-container {
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        #preview-container:active {
+            transform: scale(0.95);
+        }
+
+        @media (max-width: 640px) {
+            #ui { font-size: 0.9rem; }
+            .screen h1 { font-size: 2.2rem; }
+            .screen p { font-size: 0.9rem; }
+            .custom-box { width: 100%; max-height: 80vh; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div class="forest-bg"></div>
+    <div id="ui">
+        <div class="text-xl md:text-2xl font-bold">Catches: <span id="score">0</span> / 40</div>
+        <div class="text-lg md:text-xl">Time Left: <span id="timer">60</span>s</div>
+        <div class="text-sm text-red-400 font-bold uppercase animate-pulse">Avoid the Human!</div>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="screen">
+        <h1 class="text-4xl md:text-5xl font-bold mb-4">Forest Prowler</h1>
+        
+        <!-- Customization Section -->
+        <div class="custom-box bg-white/5 border border-white/20 p-5 rounded-3xl mb-4 w-full max-w-lg">
+            <h2 class="text-lg font-bold mb-4 uppercase tracking-widest text-green-400 text-center">Customize Your Cat</h2>
+            
+            <div class="flex flex-col md:flex-row gap-6 items-center">
+                <div class="flex flex-col items-center gap-2">
+                    <div id="preview-container" onclick="cycleHat()" class="relative w-40 h-32 bg-black/40 rounded-2xl flex items-center justify-center p-2 border border-white/10 shadow-inner group">
+                        <div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
+                            <span class="bg-black/60 px-2 py-1 rounded text-[10px] uppercase">Tap Head for Hat</span>
+                        </div>
+                    </div>
+                    <span class="text-[10px] uppercase opacity-40 tracking-tighter">Click Cat to change Hat</span>
+                </div>
+                
+                <div class="text-left space-y-4 flex-1 w-full">
+                    <div class="custom-section">
+                        <p class="text-[10px] font-bold uppercase opacity-60 mb-2">Fur Tone</p>
+                        <div class="flex flex-wrap gap-2" id="fur-colors">
+                            <div class="color-swatch active" data-color="#666666" style="background: #666666;"></div>
+                            <div class="color-swatch" data-color="#333333" style="background: #333333;"></div>
+                            <div class="color-swatch" data-color="#000000" style="background: #000000;"></div>
+                            <div class="color-swatch" data-color="#bbbbbb" style="background: #bbbbbb;"></div>
+                            <div class="color-swatch" data-color="#ffffff" style="background: #ffffff;"></div>
+                            <div class="color-swatch" data-color="#d97706" style="background: #d97706;"></div>
+                            <div class="color-swatch" data-color="#8b4513" style="background: #8b4513;"></div>
+                            <div class="color-swatch" data-color="#fef3c7" style="background: #fef3c7;"></div>
+                            <div class="color-swatch" data-color="#b45309" style="background: #b45309;"></div>
+                        </div>
+                    </div>
+
+                    <div class="custom-section">
+                        <p class="text-[10px] font-bold uppercase opacity-60 mb-2">Eye Color</p>
+                        <div class="flex flex-wrap gap-2" id="eye-colors">
+                            <div class="color-swatch active" data-color="#ffff00" style="background: #ffff00;"></div>
+                            <div class="color-swatch" data-color="#4ade80" style="background: #4ade80;"></div>
+                            <div class="color-swatch" data-color="#3b82f6" style="background: #3b82f6;"></div>
+                            <div class="color-swatch" data-color="#f97316" style="background: #f97316;"></div> <!-- Amber -->
+                            <div class="color-swatch" data-color="#ec4899" style="background: #ec4899;"></div> <!-- Pink -->
+                            <div class="color-swatch" data-color="#a855f7" style="background: #a855f7;"></div> <!-- Purple -->
+                            <div class="color-swatch" data-color="#e2e8f0" style="background: #e2e8f0;"></div> <!-- White/Blue -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex gap-4 mb-4">
+            <div class="btn" onclick="startGame()">Start Hunting</div>
+        </div>
+
+        <div class="text-center opacity-60 text-xs max-w-xs">
+            <p>Catch faster prey to survive. Avoid the human. Even scores are good, 40 is perfect.</p>
+        </div>
+    </div>
+
+    <!-- Results Screens -->
+    <div id="end-true" class="screen hidden">
+        <div class="bg-white p-8 md:p-10 rounded-3xl shadow-2xl text-gray-800 max-w-sm md:max-w-lg mx-4">
+            <h1 class="text-3xl md:text-4xl font-bold mb-4 text-orange-600">The True Ending</h1>
+            <div class="text-5xl md:text-6xl mb-6">🏠🐈🚶‍♂️</div>
+            <p class="text-base md:text-lg mb-6 leading-relaxed">Perfectly satisfied, you leave the wild behind. You head home to your human for a warm welcome and a soft bed.</p>
+            <div class="btn !text-white" onclick="location.reload()">Play Again</div>
+        </div>
+    </div>
+
+    <div id="end-good" class="screen hidden">
+        <div class="bg-white p-8 md:p-10 rounded-3xl shadow-2xl text-gray-800 max-w-sm md:max-w-lg mx-4">
+            <h1 class="text-3xl md:text-4xl font-bold mb-4 text-green-600">Good Ending</h1>
+            <div class="text-5xl md:text-6xl mb-6">🌲🐾🌕</div>
+            <p class="text-base md:text-lg mb-6 leading-relaxed">A balanced hunt! You've caught <span class="final-score font-bold"></span> prey. You decide to stay in the forest for one more night.</p>
+            <div class="btn !text-white" onclick="location.reload()">Play Again</div>
+        </div>
+    </div>
+
+    <div id="end-bad" class="screen hidden">
+        <div class="bg-white p-8 md:p-10 rounded-3xl shadow-2xl text-gray-800 max-w-sm md:max-w-lg mx-4">
+            <h1 class="text-3xl md:text-4xl font-bold mb-4 text-red-600">Bad Ending</h1>
+            <div class="text-5xl md:text-6xl mb-6">😿🌧️🌲</div>
+            <p id="bad-reason" class="text-base md:text-lg mb-6 leading-relaxed">The hunt was a failure. With <span class="final-score font-bold"></span> prey, you wander into the cold night hungry and restless.</p>
+            <div class="btn !text-white" onclick="location.reload()">Try Again</div>
+        </div>
+    </div>
+
+    <!-- Human Catcher -->
+    <div id="human-catcher" class="hidden">🕸️</div>
+
+    <!-- Cat Sprite -->
+    <div id="cat">
+        <svg id="cat-svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+            <path class="fur-part" d="M10,70 Q0,50 20,45" stroke="#444" stroke-width="8" fill="none" />
+            <ellipse class="fur-main" cx="50" cy="75" rx="35" ry="20" fill="#666" />
+            <circle class="fur-main" cx="80" cy="65" r="15" fill="#666" />
+            <path class="fur-part" d="M70,55 L75,45 L82,52 Z" fill="#444" />
+            <path class="fur-part" d="M85,52 L92,45 L97,55 Z" fill="#444" />
+            <circle class="eye-part" cx="75" cy="62" r="2.5" fill="yellow" />
+            <circle class="eye-part" cx="88" cy="62" r="2.5" fill="yellow" />
+            
+            <!-- Hats -->
+            <g id="hat-tophat" class="hidden">
+                <rect x="68" y="35" width="24" height="15" fill="#222" />
+                <rect x="64" y="48" width="32" height="4" fill="#222" />
+                <rect x="68" y="44" width="24" height="2" fill="red" />
+            </g>
+            <g id="hat-party" class="hidden">
+                <path d="M70,50 L80,25 L90,50 Z" fill="#ff4444" />
+                <circle cx="80" cy="25" r="3" fill="#ffff00" />
+                <circle cx="76" cy="38" r="1.5" fill="white" />
+                <circle cx="84" cy="32" r="1.5" fill="white" />
+                <circle cx="80" cy="44" r="1.5" fill="white" />
+            </g>
+            <g id="hat-cowboy" class="hidden">
+                <path d="M62,52 Q80,42 98,52 L98,56 Q80,46 62,56 Z" fill="#5d4037" />
+                <path d="M70,42 Q80,30 90,42 L90,52 Q80,48 70,52 Z" fill="#795548" />
+                <path d="M70,45 Q80,43 90,45" stroke="#3e2723" stroke-width="1.5" fill="none" />
+            </g>
+            <g id="hat-crown" class="hidden">
+                <path d="M68,52 L65,35 L75,45 L80,32 L85,45 L95,35 L92,52 Z" fill="#ffd700" stroke="#daa520" stroke-width="1" />
+                <circle cx="80" cy="45" r="2" fill="#ff0000" />
+                <circle cx="72" cy="48" r="1.5" fill="#0000ff" />
+                <circle cx="88" cy="48" r="1.5" fill="#00ff00" />
+            </g>
+            <g id="hat-chef" class="hidden">
+                <path d="M68,48 Q65,25 80,25 Q95,25 92,48 Z" fill="#fefefe" stroke="#ccc" stroke-width="0.5" />
+                <rect x="70" y="48" width="20" height="8" rx="2" fill="#eee" />
+            </g>
+            <g id="hat-wizard" class="hidden">
+                <path d="M60,55 Q80,50 100,55 L80,15 Z" fill="#311b92" />
+                <path d="M75,35 L79,35 L77,31 Z" fill="#ffd700" />
+                <path d="M83,42 L87,42 L85,38 Z" fill="#ffd700" />
+                <path d="M78,25 L82,25 L80,21 Z" fill="#ffd700" />
+            </g>
+        </svg>
+    </div>
+</div>
+
+<script>
+    const container = document.getElementById('game-container');
+    const cat = document.getElementById('cat');
+    const catSvg = document.getElementById('cat-svg');
+    const scoreEl = document.getElementById('score');
+    const timerEl = document.getElementById('timer');
+    const startScreen = document.getElementById('start-screen');
+    const previewContainer = document.getElementById('preview-container');
+    const humanEl = document.getElementById('human-catcher');
+    
+    const screens = {
+        true: document.getElementById('end-true'),
+        good: document.getElementById('end-good'),
+        bad: document.getElementById('end-bad')
+    };
+
+    let score = 0;
+    let timeLeft = 60;
+    let gameActive = false;
+    let screenWidth = window.innerWidth;
+    let screenHeight = window.innerHeight;
+    
+    let targetX = screenWidth / 2;
+    let targetY = screenHeight / 2;
+    let catX = targetX;
+    let catY = targetY;
+    let preys = [];
+    let gameTimer;
+
+    // Human logic
+    let humanX = -100;
+    let humanY = -100;
+    let humanTargetX = screenWidth / 2;
+    let humanTargetY = screenHeight / 2;
+
+    // --- Customization Logic ---
+    let currentFur = "#666666";
+    let currentEyes = "#ffff00";
+    const hatList = ["none", "tophat", "party", "cowboy", "crown", "chef", "wizard"];
+    let hatIndex = 0;
+    let currentHat = hatList[hatIndex];
+
+    function cycleHat() {
+        hatIndex = (hatIndex + 1) % hatList.length;
+        currentHat = hatList[hatIndex];
+        updateCatColors();
+    }
+
+    function updateCatColors() {
+        const darkerFur = adjustColor(currentFur, -25);
+        document.querySelectorAll('.fur-main').forEach(el => el.setAttribute('fill', currentFur));
+        document.querySelectorAll('.fur-part').forEach(el => {
+            if(el.tagName === 'path' && el.getAttribute('stroke')) el.setAttribute('stroke', darkerFur);
+            else el.setAttribute('fill', darkerFur);
+        });
+        document.querySelectorAll('.eye-part').forEach(el => el.setAttribute('fill', currentEyes));
+        document.querySelectorAll('[id^="hat-"]').forEach(h => h.classList.add('hidden'));
+        if (currentHat !== 'none') {
+            document.querySelectorAll(`#hat-${currentHat}`).forEach(h => h.classList.remove('hidden'));
+        }
+    }
+
+    function adjustColor(hex, percent) {
+        let R = parseInt(hex.substring(1,3),16);
+        let G = parseInt(hex.substring(3,5),16);
+        let B = parseInt(hex.substring(5,7),16);
+        R = parseInt(R * (100 + percent) / 100);
+        G = parseInt(G * (100 + percent) / 100);
+        B = parseInt(B * (100 + percent) / 100);
+        R = Math.min(255, Math.max(0, R));
+        G = Math.min(255, Math.max(0, G));
+        B = Math.min(255, Math.max(0, B));
+        const RR = ((R.toString(16).length==1)?"0"+R.toString(16):R.toString(16));
+        const GG = ((G.toString(16).length==1)?"0"+G.toString(16):G.toString(16));
+        const BB = ((B.toString(16).length==1)?"0"+B.toString(16):B.toString(16));
+        return "#"+RR+GG+BB;
+    }
+
+    document.getElementById('fur-colors').addEventListener('click', (e) => {
+        if(e.target.classList.contains('color-swatch')) {
+            document.querySelectorAll('#fur-colors .color-swatch').forEach(s => s.classList.remove('active'));
+            e.target.classList.add('active');
+            currentFur = e.target.dataset.color;
+            updateCatColors();
+        }
+    });
+
+    document.getElementById('eye-colors').addEventListener('click', (e) => {
+        if(e.target.classList.contains('color-swatch')) {
+            document.querySelectorAll('#eye-colors .color-swatch').forEach(s => s.classList.remove('active'));
+            e.target.classList.add('active');
+            currentEyes = e.target.dataset.color;
+            updateCatColors();
+        }
+    });
+
+    const previewSvg = catSvg.cloneNode(true);
+    previewSvg.id = "preview-svg";
+    previewContainer.appendChild(previewSvg);
+
+    // --- Game Logic ---
+
+    window.addEventListener('resize', () => {
+        screenWidth = window.innerWidth;
+        screenHeight = window.innerHeight;
+        generateTrees();
+    });
+
+    function generateTrees() {
+        document.querySelectorAll('.tree').forEach(t => t.remove());
+        const count = Math.max(10, Math.floor(screenWidth / 100));
+        for (let i = 0; i < count; i++) {
+            const tree = document.createElement('div');
+            tree.className = 'tree';
+            tree.style.width = (80 + Math.random() * 150) + 'px';
+            tree.style.height = (150 + Math.random() * 350) + 'px';
+            tree.style.left = (Math.random() * 100) + '%';
+            tree.style.opacity = 0.2 + Math.random() * 0.4;
+            container.appendChild(tree);
+        }
+    }
+    generateTrees();
+
+    function startGame() {
+        startScreen.classList.add('hidden');
+        humanEl.classList.remove('hidden');
+        gameActive = true;
+        updateCatColors();
+        spawnPreyLoop();
+        requestAnimationFrame(gameLoop);
+        
+        gameTimer = setInterval(() => {
+            timeLeft--;
+            timerEl.innerText = timeLeft;
+            if (timeLeft <= 0) endGame();
+        }, 1000);
+    }
+
+    const handleInput = (x, y) => {
+        targetX = x; targetY = y;
+    };
+
+    window.addEventListener('mousemove', (e) => handleInput(e.clientX, e.clientY));
+    window.addEventListener('touchstart', (e) => handleInput(e.touches[0].clientX, e.touches[0].clientY), {passive: false});
+    window.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        handleInput(e.touches[0].clientX, e.touches[0].clientY);
+    }, {passive: false});
+
+    class Prey {
+        constructor() {
+            this.el = document.createElement('div');
+            this.el.className = 'prey';
+            this.type = Math.random() > 0.5 ? 'mouse' : 'bird';
+            this.el.innerHTML = this.type === 'mouse' ? '🐁' : '🐦';
+            this.x = Math.random() * screenWidth;
+            this.y = Math.random() * screenHeight;
+            const speedScale = 10;
+            this.vx = (Math.random() - 0.5) * speedScale;
+            this.vy = (Math.random() - 0.5) * speedScale;
+            container.appendChild(this.el);
+        }
+
+        update() {
+            this.x += this.vx; this.y += this.vy;
+            if (Math.random() < 0.08) { 
+                this.vx += (Math.random() - 0.5) * 8; 
+                this.vy += (Math.random() - 0.5) * 8; 
+                const mag = Math.hypot(this.vx, this.vy);
+                if (mag > 15) { this.vx *= 0.8; this.vy *= 0.8; }
+            }
+            if (this.x < -50) this.x = screenWidth + 50;
+            if (this.x > screenWidth + 50) this.x = -50;
+            if (this.y < -50) this.y = screenHeight + 50;
+            if (this.y > screenHeight + 50) this.y = -50;
+            this.el.style.transform = `translate3d(${this.x}px, ${this.y}px, 0) scaleX(${this.vx > 0 ? 1 : -1})`;
+        }
+
+        remove() { this.el.remove(); }
+    }
+
+    function spawnPreyLoop() {
+        if (!gameActive) return;
+        const maxPrey = screenWidth < 600 ? 10 : 15;
+        if (preys.length < maxPrey) preys.push(new Prey());
+        setTimeout(spawnPreyLoop, 500); 
+    }
+
+    function updateHuman() {
+        if (Math.random() < 0.02) {
+            humanTargetX = catX + (Math.random() - 0.5) * 200;
+            humanTargetY = catY + (Math.random() - 0.5) * 200;
+        }
+        
+        const dx = humanTargetX - humanX;
+        const dy = humanTargetY - humanY;
+        humanX += dx * 0.025;
+        humanY += dy * 0.025;
+        
+        humanEl.style.transform = `translate3d(${humanX - 30}px, ${humanY - 30}px, 0)`;
+        
+        const dist = Math.hypot(humanX - catX, humanY - catY);
+        if (dist < 60) {
+            endGame("human");
+        }
+    }
+
+    function gameLoop() {
+        if (!gameActive) return;
+        
+        const dx = targetX - catX;
+        const dy = targetY - catY;
+        catX += dx * 0.08; catY += dy * 0.08;
+        const angle = Math.atan2(dy, dx);
+        cat.style.transform = `translate3d(${catX - 30}px, ${catY - 50}px, 0) rotate(${angle}rad) scaleY(${dx < 0 ? -1 : 1})`;
+        
+        updateHuman();
+
+        const catchRadius = Math.max(35, screenWidth * 0.05);
+        preys.forEach((p, index) => {
+            p.update();
+            if (Math.hypot(p.x - catX, p.y - catY) < catchRadius) {
+                p.remove();
+                preys.splice(index, 1);
+                score++;
+                scoreEl.innerText = score;
+                if (score === 40) endGame();
+            }
+        });
+        requestAnimationFrame(gameLoop);
+    }
+
+    function endGame(reason = "") {
+        gameActive = false;
+        clearInterval(gameTimer);
+        document.querySelectorAll('.final-score').forEach(el => el.innerText = score);
+
+        if (reason === "human") {
+            document.getElementById('bad-reason').innerText = "The human caught you with their net! You were taken back home against your will.";
+            screens.bad.classList.remove('hidden');
+        } else if (score === 40) {
+            screens.true.classList.remove('hidden');
+        } else if (score > 0 && score % 2 === 0) {
+            screens.good.classList.remove('hidden');
+        } else {
+            document.getElementById('bad-reason').innerText = `The hunt was a failure. With ${score} prey, you wander into the cold night hungry and restless.`;
+            screens.bad.classList.remove('hidden');
+        }
+    }
+
+    updateCatColors();
+</script>
+
+</body>
+</html>
